@@ -9,6 +9,9 @@ Kalkulator **Harga Pokok Produksi (HPP)** untuk usaha masakan — warung, kateri
 3. Tambah biaya lain (gas, kemasan, upah) — bisa per masak atau per porsi
 4. Nota HPP keisi otomatis, plus saran harga jual berdasarkan target food cost
 5. Simpan resep — data tersimpan di localStorage browser (draft juga auto-simpan)
+6. **Backup**: "Ekspor (.json)" menyimpan semua resep ke satu file; "Impor dari file" mengembalikannya — cara pindah HP tanpa kehilangan data
+7. **Bagikan / Cetak** — ringkasan HPP bisa dikirim via WhatsApp/share atau dicetak jadi nota kertas
+8. **PWA**: di HP buka menu browser → "Tambahkan ke layar utama"; jalan seperti app dan tetap bisa dibuka saat offline
 
 ## Metode
 

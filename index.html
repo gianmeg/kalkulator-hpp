@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#E7E5D8">
 <meta name="description" content="Hitung HPP per porsi dari resep dan belanjaan, plus saran harga jual dan laba. Untuk warung, katering, dan frozen food.">
 <title>Nota HPP — kalkulator harga pokok produksi masakan</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nota HPP">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h14v17l-2.3-2-2.35 2-2.35-2-2.35 2-2.35-2L5 19V2z' fill='%2317572E'/%3E%3Cpath d='M8.5 7.5h7M8.5 11h7M8.5 14.5h4' stroke='%23FFFEF9' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -277,6 +282,19 @@ input[type="range"]{ width:100%; margin:10px 0 8px; accent-color:var(--hijau) }
 }
 .toast.show{ opacity:1; transform:translate(-50%, 0) }
 
+/* bagikan / ekspor / impor */
+.notabar{ display:flex; gap:8px; justify-content:center; margin:-8px 0 16px }
+.impor-row{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px }
+.impor-row .btn-dashed{ padding:11px 8px; font-size:12.5px }
+
+@media print{
+  body{ background:#fff !important; padding:0 }
+  .topbar,.sec-resep,.sec-bahan,.sec-biaya,.sec-simpan,.foot,.stickybar,.toast,.pricewrap,.notabar{ display:none !important }
+  .wrap{ display:block; max-width:none }
+  .receipt{ filter:none; box-shadow:none; margin:0 auto; max-width:430px; background:#fff }
+  .receipt::before,.receipt::after{ display:none }
+}
+
 /* ---------- desktop ---------- */
 @media (min-width:940px){
   body{ padding:0 24px 40px }
@@ -342,6 +360,10 @@ input[type="range"]{ width:100%; margin:10px 0 8px; accent-color:var(--hijau) }
 
   <aside class="stack">
     <div class="receipt" id="receipt"></div>
+    <div class="notabar">
+      <button class="chip" id="btn-bagikan" type="button">↗ Bagikan</button>
+      <button class="chip" id="btn-cetak" type="button">Cetak nota</button>
+    </div>
     <div class="pricewrap">
       <div class="pricetag">
         <span class="hole" aria-hidden="true"></span>
@@ -380,6 +402,11 @@ input[type="range"]{ width:100%; margin:10px 0 8px; accent-color:var(--hijau) }
     <h2 class="eyebrow">Resep tersimpan</h2>
     <p class="sec-hint">Tersimpan di browser ini — nggak dikirim ke mana-mana.</p>
     <button class="btn btn-hijau" id="btn-simpan" type="button">Simpan resep ini</button>
+    <div class="impor-row">
+      <button class="btn btn-dashed" id="btn-ekspor" type="button">Ekspor (.json)</button>
+      <button class="btn btn-dashed" id="btn-impor" type="button">Impor dari file</button>
+      <input type="file" id="impor-file" accept="application/json,.json" hidden>
+    </div>
     <div id="saved-list"></div>
   </section>
 
@@ -785,6 +812,104 @@ function hapusResep(btn){
   }
 }
 
+/* ---------- ekspor / impor ---------- */
+function eksporData(){
+  var list = bacaSimpanan();
+  if (!list.length){ toast('Belum ada resep tersimpan untuk diekspor.'); return; }
+  var payload = { app:'nota-hpp', versi:1, tanggal:new Date().toISOString(), resep:list };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'nota-hpp-resep-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  toast(list.length + ' resep diekspor ✓ — simpan file-nya, itu backup kamu');
+}
+
+function imporData(json){
+  var list = Array.isArray(json) ? json : (json && Array.isArray(json.resep) ? json.resep : null);
+  if (!list) return -1;
+  var existing = bacaSimpanan();
+  var ids = {};
+  for (var i = 0; i < existing.length; i++) ids[existing[i].id] = true;
+  var added = 0;
+  for (var j = 0; j < list.length; j++){
+    var r = list[j];
+    if (!r || !r.data || !Array.isArray(r.data.bahan)) continue;
+    var id = ids[r.id] ? uid() : r.id;
+    ids[id] = true;
+    existing.push({ id:id, nama:r.nama || 'Resep', ts:r.ts || Date.now(), hpp:r.hpp || 0, data:r.data });
+    added++;
+  }
+  tulisSimpanan(existing);
+  return added;
+}
+
+/* ---------- bagikan / cetak ---------- */
+function notaText(c){
+  var L = [];
+  L.push('*NOTA HPP — ' + (S.nama.trim() || 'tanpa nama') + '*');
+  L.push('per masak: ' + c.porsi + ' porsi');
+  if (c.bahan.length){
+    L.push('');
+    L.push('BAHAN');
+    for (var i = 0; i < c.bahan.length; i++){
+      var b = c.bahan[i];
+      if (!b.ok) continue;
+      var t = fmtQty(b.pakai) + (b.satuan ? ' ' + b.satuan : '') + (b.ulang > 1 ? ' (untuk ' + b.ulang + ' masak)' : '');
+      L.push('- ' + (b.nama || 'bahan') + (t ? ' · ' + t : '') + ' = ' + rp(b.biaya));
+    }
+    L.push('Subtotal bahan = ' + rp(c.subBahan));
+  }
+  if (c.biaya.length){
+    L.push('');
+    L.push('BIAYA LAIN');
+    for (var j = 0; j < c.biaya.length; j++){
+      var x = c.biaya[j];
+      var val = x.mode === 'porsi' ? x.nominal : x.eff;
+      if (val <= 0) continue;
+      L.push('- ' + (x.nama || 'biaya') + ' = ' + rp(val) + (x.mode === 'porsi' ? ' (per porsi)' : ''));
+    }
+  }
+  L.push('');
+  L.push('*HPP/porsi: ' + rp(c.hpp) + '*');
+  if (c.jual > 0){
+    L.push('Harga jual: ' + rp(c.jual) + ' (target food cost ' + c.fc + '%)');
+    L.push('Laba/porsi: ' + rp(c.laba));
+  }
+  L.push('');
+  L.push('dihitung pakai https://hpp.giandev.site');
+  return L.join('\n');
+}
+
+function salinNota(text){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      toast('Nota disalin ✓ — tinggal paste ke WA / email');
+    }).catch(function(){
+      toast('Nggak bisa salin otomatis di browser ini — screenshot saja notanya.');
+    });
+    return;
+  }
+  toast('Browser ini belum mendukung share — screenshot saja notanya.');
+}
+
+function bagikanNota(){
+  var c = hitung();
+  if (c.hpp <= 0){ toast('Isi bahan dulu sebelum nota dibagikan.'); return; }
+  var text = notaText(c);
+  if (navigator.share){
+    navigator.share({ title:'Nota HPP — ' + (S.nama.trim() || 'resep'), text:text })
+      .then(function(){})
+      .catch(function(err){ if (err && err.name === 'AbortError') return; salinNota(text); });
+    return;
+  }
+  salinNota(text);
+}
+
 /* ---------- toast & scroll ---------- */
 var toastTimer = null;
 function toast(msg){
@@ -938,6 +1063,26 @@ function pasang(){
   });
 
   $('#stickybar').addEventListener('click', lompatNota);
+
+  $('#btn-bagikan').addEventListener('click', bagikanNota);
+  $('#btn-cetak').addEventListener('click', function(){ window.print(); });
+  $('#btn-ekspor').addEventListener('click', eksporData);
+  $('#btn-impor').addEventListener('click', function(){ $('#impor-file').click(); });
+  $('#impor-file').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var hasil = -1;
+      try { hasil = imporData(JSON.parse(reader.result)); }
+      catch (err){ hasil = -1; }
+      if (hasil < 0){ toast('File nggak dikenali — pakai file hasil ekspor Nota HPP.'); return; }
+      renderSaved();
+      toast(hasil + ' resep diimpor ✓');
+    };
+    reader.readAsText(f);
+  });
 }
 
 /* ---------- boot ---------- */
@@ -946,6 +1091,11 @@ $('#satuan-list').innerHTML = SATUAN.map(function(s){ return '<option value="' +
 renderSaved();
 pasang();
 renderForm();
+if ('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  });
+}
 })();
 </script>
 </body>
