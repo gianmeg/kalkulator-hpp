@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E7E5D8">
+<meta name="description" content="Hitung HPP per porsi dari resep dan belanjaan, plus saran harga jual dan laba. Untuk warung, katering, dan frozen food.">
+<title>Nota HPP — kalkulator harga pokok produksi masakan</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 2h14v17l-2.3-2-2.35 2-2.35-2-2.35 2-2.35-2L5 19V2z' fill='%2317572E'/%3E%3Cpath d='M8.5 7.5h7M8.5 11h7M8.5 14.5h4' stroke='%23FFFEF9' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E7E5D8;
+  --paper:#FFFEF9;
+  --ink:#23221C;
+  --hijau:#17572E;
+  --merah:#C3351F;
+  --stabilo:#FFE9A0;
+  --redup:#79766A;
+  --garis:#C6C2B0;
+}
+*{ box-sizing:border-box; margin:0; padding:0 }
+html{ -webkit-text-size-adjust:100% }
+html,body{ overflow-x:hidden }
+@supports (overflow-x:clip){ html,body{ overflow-x:clip } }
+body{
+  background:var(--bg); color:var(--ink);
+  font:400 15px/1.55 "Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  padding:0 14px 96px; max-width:1020px; margin:0 auto;
+}
+.mono{ font-family:"Space Mono",ui-monospace,"SF Mono",Menlo,monospace }
+.redup{ color:var(--redup) }
+::selection{ background:var(--stabilo) }
+:focus-visible{ outline:2.5px solid var(--hijau); outline-offset:2px }
+
+/* ---------- topbar ---------- */
+.topbar{ padding:26px 2px 20px }
+.brand-row{ display:flex; align-items:center; gap:9px }
+.brand{ font-family:"Space Mono",monospace; font-weight:700; font-size:17px; letter-spacing:.1em }
+.tagline{ margin-top:6px; color:var(--redup); font-size:13.5px; max-width:46ch }
+
+/* ---------- layout ---------- */
+.wrap{ display:grid; gap:30px }
+section,.stack,.foot{ min-width:0 }
+.eyebrow{
+  font-family:"Space Mono",monospace; font-weight:700; font-size:11px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--hijau);
+  display:flex; align-items:center; gap:10px; margin-bottom:12px;
+}
+.eyebrow::after{ content:""; flex:1; border-top:2px dotted rgba(35,34,28,.3) }
+.sec-hint{ color:var(--redup); font-size:12.5px; margin:-4px 0 14px }
+.resep-grid{ display:grid; grid-template-columns:1fr 160px; gap:10px }
+
+/* ---------- form ---------- */
+.fl{
+  display:block; font-family:"Space Mono",monospace; font-size:10px; font-weight:700;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--redup); margin:0 0 5px 2px;
+}
+.f{
+  width:100%; height:44px; padding:0 12px;
+  font:600 16px/1 "Plus Jakarta Sans",sans-serif; color:var(--ink);
+  background:var(--paper); border:1.5px solid var(--garis); border-radius:10px;
+}
+.f::placeholder{ color:#ACA893; font-weight:500 }
+.f.mono{ font-family:"Space Mono",monospace; font-weight:700; font-size:15px }
+.f:focus{ border-color:var(--hijau) }
+.with-prefix{ position:relative }
+.with-prefix .f{ padding-left:40px }
+.prefix{
+  position:absolute; left:12px; top:50%; translate:0 -50%;
+  font-family:"Space Mono",monospace; font-size:11px; font-weight:700; color:var(--redup); pointer-events:none;
+}
+.with-suffix{ position:relative }
+.with-suffix .f{ padding-right:62px }
+.suffix{
+  position:absolute; right:10px; top:50%; translate:0 -50%;
+  font-family:"Space Mono",monospace; font-size:11px; font-weight:700; color:var(--redup);
+  pointer-events:none; max-width:46px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+/* kartu bahan / biaya */
+.kartu{
+  background:var(--paper); border:1.5px solid var(--garis); border-radius:14px;
+  padding:12px; display:grid; gap:12px; margin-bottom:10px; box-shadow:0 1px 0 rgba(35,34,28,.06);
+}
+.kartu:focus-within{ border-color:var(--ink) }
+.krow{ display:flex; gap:8px; align-items:flex-end }
+.krow .f{ flex:1; min-width:0 }
+.krow.tiga{ display:grid; grid-template-columns:1.15fr .85fr .95fr; gap:8px; align-items:end }
+.krow.pakai{ display:flex; gap:10px; align-items:flex-end }
+.krow.pakai > div{ flex:1; min-width:0 }
+.krow.biaya2{ display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap }
+.krow.biaya2 > div:first-child{ flex:1; min-width:0 }
+.del{
+  width:44px; height:44px; flex:none; border:1.5px solid var(--garis); border-radius:10px;
+  background:transparent; color:#8A8678; font:400 22px/1 "Plus Jakarta Sans",sans-serif; cursor:pointer;
+}
+.del:hover{ border-color:var(--merah); color:var(--merah) }
+.cost{
+  font-family:"Space Mono",monospace; font-weight:700; font-size:13px; color:var(--hijau);
+  padding-bottom:13px; white-space:nowrap; flex:none;
+}
+.seg{ display:flex; gap:6px; padding-bottom:1px }
+.ulangtgl{
+  justify-self:start; margin-top:-6px; padding:2px 4px;
+  font:700 11px "Space Mono",monospace; color:var(--hijau);
+  background:none; border:none; cursor:pointer;
+  text-decoration:underline dotted; text-underline-offset:3px;
+}
+.ulang-slot{ flex:1; min-width:104px }
+.biaya-habis{ width:124px; flex:none }
+.listrik-slot{ display:grid; grid-template-columns:1.15fr 1fr 1.15fr; gap:8px; flex-basis:100% }
+[hidden]{ display:none !important }
+
+/* chips */
+.chip{
+  font-family:"Space Mono",monospace; font-weight:700; font-size:12px;
+  padding:8px 12px; border:1.5px solid var(--ink); border-radius:999px;
+  background:var(--paper); color:var(--ink); cursor:pointer;
+}
+.chip[aria-pressed="true"]{ background:var(--ink); color:var(--paper) }
+
+/* buttons */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font:700 14px/1 "Plus Jakarta Sans",sans-serif; padding:13px 18px;
+  border:2px solid var(--ink); border-radius:12px; background:var(--paper); color:var(--ink);
+  cursor:pointer; box-shadow:3px 3px 0 var(--ink);
+  transition:transform .08s ease, box-shadow .08s ease;
+}
+.btn:hover{ transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--ink) }
+.btn:active{ transform:translate(2px,2px); box-shadow:0 0 0 var(--ink) }
+.btn-hijau{ background:var(--hijau); color:var(--paper) }
+.btn-dashed{ background:transparent; border-style:dashed; box-shadow:none; width:100% }
+.btn-dashed:hover{ background:var(--paper); transform:none; box-shadow:none; border-color:var(--hijau); color:var(--hijau) }
+.add{ margin-top:4px }
+
+/* ---------- nota ---------- */
+.receipt{
+  position:relative; background:var(--paper);
+  padding:24px 18px 22px; margin:12px 0 16px;
+  font-family:"Space Mono",monospace;
+  filter:drop-shadow(0 14px 22px rgba(35,34,28,.16));
+}
+.receipt::before,.receipt::after{
+  content:""; position:absolute; left:0; right:0; height:9px;
+  background-repeat:repeat-x; background-size:14px 9px;
+}
+.receipt::before{
+  top:-9px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M0 9 L7 0 L14 9 Z' fill='%23FFFEF9'/%3E%3C/svg%3E");
+}
+.receipt::after{
+  bottom:-9px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M0 0 L7 9 L14 0 Z' fill='%23FFFEF9'/%3E%3C/svg%3E");
+}
+.r-head{ text-align:center; margin-bottom:14px }
+.r-brand{ font-weight:700; font-size:13px; letter-spacing:.22em }
+.rule2{ height:6px; border-top:2px solid var(--ink); border-bottom:1px solid var(--ink); margin:8px 0 }
+.r-nama{ font-weight:700; font-size:15px; margin-top:9px; overflow-wrap:anywhere }
+.r-meta{ font-size:10.5px; color:var(--redup); margin-top:3px; letter-spacing:.03em }
+.r-sec{
+  font-weight:700; font-size:10.5px; letter-spacing:.18em; color:var(--ink);
+  margin:12px 0 7px; display:flex; align-items:center; gap:8px;
+}
+.r-sec::after{ content:""; flex:1; border-top:1.5px dotted rgba(35,34,28,.3) }
+.r-div{ border-top:1.5px dashed rgba(35,34,28,.45); margin:12px 0 0 }
+.l{ display:flex; align-items:baseline; gap:8px; font-size:12.5px; font-weight:700 }
+.l .nm{ overflow-wrap:anywhere; min-width:0 }
+.l .dots{ flex:1; border-bottom:2px dotted rgba(35,34,28,.5); transform:translateY(-3px) }
+.l .pr{ white-space:nowrap }
+.sub{ font-size:10px; color:var(--redup); margin:2px 0 7px; padding-left:2px; letter-spacing:.04em }
+.l.strong{ margin-top:2px; font-size:13px }
+.l.strong .nm{ text-transform:uppercase; letter-spacing:.06em; font-size:11px }
+.r-emptyline{ font-size:10.5px; color:var(--redup); text-align:center; padding:4px 0 }
+.r-note{ font-size:10px; color:var(--redup); text-align:center; margin:10px 0 2px; letter-spacing:.02em }
+.total{ position:relative; margin-top:14px }
+.totrow{ display:flex; align-items:baseline; gap:10px }
+.tot-lbl{ font-weight:700; font-size:11.5px; letter-spacing:.14em; white-space:nowrap }
+.hl{
+  font-weight:700; font-size:25px; white-space:nowrap; display:inline-block;
+  background:linear-gradient(100deg, rgba(255,233,160,0) 1.5%, var(--stabilo) 4%, var(--stabilo) 96%, rgba(255,233,160,0) 98.5%);
+  padding:2px 12px 4px; transform:rotate(-.7deg);
+}
+.stamp{
+  position:absolute; right:-4px; top:-42px; width:62px; height:62px; border-radius:50%;
+  border:2.5px solid rgba(23,87,46,.75); color:rgba(23,87,46,.8);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  transform:rotate(-14deg); mix-blend-mode:multiply; pointer-events:none;
+}
+.stamp::after{ content:""; position:absolute; inset:3px; border-radius:50%; border:1px solid rgba(23,87,46,.45) }
+.stamp .st1{ font-weight:700; font-size:13px; letter-spacing:.1em }
+.stamp .st2{ font-weight:700; font-size:7.5px; letter-spacing:.2em; text-transform:uppercase; margin-top:2px }
+@keyframes stampin{ 0%{ opacity:0; transform:rotate(-14deg) scale(1.35) } 100%{ opacity:1; transform:rotate(-14deg) scale(1) } }
+.pop{ animation:stampin .28s ease-out both }
+.r-empty{ text-align:center; padding:18px 6px 12px }
+.r-empty p:first-child{ font-weight:700; font-size:12px; letter-spacing:.14em; margin-bottom:8px }
+.r-empty p{ font-size:11px; color:var(--redup); line-height:1.7 }
+.linkbtn{
+  margin-top:12px; font:700 12.5px "Plus Jakarta Sans",sans-serif; color:var(--hijau);
+  background:none; border:none; cursor:pointer; text-decoration:underline;
+  text-underline-offset:3px; padding:6px;
+}
+.r-coba{ margin-top:14px; font-weight:700; font-size:9.5px; letter-spacing:.14em; text-transform:uppercase }
+.r-coba-row{ display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap }
+.r-coba-sep{ color:var(--redup) }
+.r-coba-row .linkbtn{ margin-top:0 }
+.r-foot{ margin-top:16px; font-size:9.5px; color:var(--redup); text-align:center; letter-spacing:.03em }
+
+/* ---------- harga jual ---------- */
+.pricewrap{ margin-top:6px }
+.pricetag{
+  position:relative; background:var(--paper); border:2px solid var(--ink); border-radius:16px;
+  padding:16px 16px 15px 54px; box-shadow:5px 5px 0 rgba(35,34,28,.9); transform:rotate(-.5deg);
+}
+.hole{
+  position:absolute; left:17px; top:50%; translate:0 -50%; width:18px; height:18px;
+  border-radius:50%; background:var(--bg); border:2px solid var(--ink);
+}
+.pt-eyebrow{ font-family:"Space Mono",monospace; font-weight:700; font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--hijau) }
+.pt-price{ font-family:"Space Mono",monospace; font-weight:700; font-size:30px; color:var(--merah); margin:5px 0 3px; letter-spacing:-.01em }
+.pt-meta{ font-size:12.5px; color:var(--redup); font-weight:600 }
+.controls{ background:var(--paper); border:1.5px solid var(--garis); border-radius:16px; padding:14px; margin-top:16px }
+.ctl-row{ display:flex; justify-content:space-between; align-items:baseline }
+.ctl-row label,.ctl-label{ font:700 13px "Plus Jakarta Sans",sans-serif }
+#fc-out{ font-family:"Space Mono",monospace; font-weight:700; font-size:14px; color:var(--hijau) }
+input[type="range"]{ width:100%; margin:10px 0 8px; accent-color:var(--hijau) }
+.chips{ display:flex; flex-wrap:wrap; gap:8px }
+.ctl-hint{ font-size:11.5px; color:var(--redup); margin-top:10px; line-height:1.6 }
+.mt{ margin-top:16px }
+
+/* ---------- simpan ---------- */
+#btn-simpan{ width:100% }
+#saved-list{ margin-top:12px; display:grid; gap:8px }
+.simpan-item{
+  display:flex; align-items:center; gap:10px; background:var(--paper);
+  border:1.5px solid var(--garis); border-radius:12px; padding:11px 13px;
+}
+.si-info{ flex:1; min-width:0 }
+.si-nama{ font-family:"Space Mono",monospace; font-weight:700; font-size:13px; overflow-wrap:anywhere }
+.si-meta{ font-size:11.5px; color:var(--redup); margin-top:2px }
+.si-act{ display:flex; gap:4px; flex:none }
+.tbtn{ font:700 12.5px "Plus Jakarta Sans",sans-serif; background:none; border:none; cursor:pointer; padding:8px 9px; border-radius:8px; color:var(--hijau) }
+.tbtn.buka:hover{ background:var(--hijau); color:var(--paper) }
+.tbtn.hapus{ color:var(--redup) }
+.tbtn.hapus:hover,.tbtn.hapus.armed{ color:var(--merah); background:rgba(195,53,31,.1) }
+.kosong-hint{
+  font-size:12.5px; color:var(--redup); border:1.5px dashed var(--garis);
+  border-radius:12px; padding:14px; text-align:center;
+}
+
+/* ---------- footer / sticky / toast ---------- */
+.foot{ text-align:center; color:var(--redup); font-size:11.5px }
+.foot p{ max-width:52ch; margin:0 auto }
+.stickybar{
+  position:fixed; left:14px; right:14px; bottom:calc(12px + env(safe-area-inset-bottom));
+  z-index:50; display:none;
+  background:var(--ink); color:var(--paper); border:none; border-radius:14px;
+  padding:13px 16px; cursor:pointer;
+  font-family:"Space Mono",monospace; font-weight:700; font-size:13px;
+  box-shadow:0 12px 28px rgba(35,34,28,.4);
+  justify-content:space-between; align-items:center;
+}
+.stickybar.on{ display:flex }
+.stickybar b{ color:var(--stabilo) }
+.chev{ font-size:10px; margin-left:6px }
+.toast{
+  position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom));
+  transform:translate(-50%, 10px); opacity:0; pointer-events:none; z-index:60;
+  background:var(--hijau); color:var(--paper); border:2px solid var(--ink);
+  padding:11px 16px; border-radius:12px; font:600 13px "Plus Jakarta Sans",sans-serif;
+  box-shadow:0 10px 24px rgba(23,87,46,.35);
+  transition:opacity .22s ease, transform .22s ease;
+  max-width:calc(100vw - 48px); text-align:center;
+}
+.toast.show{ opacity:1; transform:translate(-50%, 0) }
+
+/* ---------- desktop ---------- */
+@media (min-width:940px){
+  body{ padding:0 24px 40px }
+  .wrap{
+    grid-template-columns:minmax(0,1fr) 400px;
+    grid-template-areas:"resep stack" "bahan stack" "biaya stack" "simpan simpan" "foot foot";
+    gap:34px 44px;
+  }
+  .sec-resep{ grid-area:resep } .sec-bahan{ grid-area:bahan } .sec-biaya{ grid-area:biaya }
+  .stack{ grid-area:stack } .sec-simpan{ grid-area:simpan } .foot{ grid-area:foot }
+  .stickybar{ display:none !important }
+  #btn-simpan{ width:auto }
+}
+@media (prefers-reduced-motion: reduce){
+  *{ animation:none !important; transition:none !important }
+  .btn:hover{ transform:none }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand-row">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 2h14v17l-2.3-2-2.35 2-2.35-2-2.35 2-2.35-2L5 19V2z" fill="#17572E"/>
+      <path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h4" stroke="#FFFEF9" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>
+    <p class="brand">NOTA HPP</p>
+  </div>
+  <p class="tagline">Catat belanjaan &amp; biaya — keluar nota HPP, harga jual, dan laba per porsi.</p>
+</header>
+
+<main class="wrap">
+  <section class="sec-resep">
+    <h2 class="eyebrow">Resep</h2>
+    <div class="resep-grid">
+      <div>
+        <label class="fl" for="f-nama">Nama resep</label>
+        <input id="f-nama" class="f" data-field="nama" type="text" placeholder="mis. Risoles Mayo">
+      </div>
+      <div>
+        <label class="fl" for="f-porsi">Hasil sekali masak</label>
+        <div class="with-suffix">
+          <input id="f-porsi" class="f mono" data-field="porsi" type="text" inputmode="numeric" placeholder="20">
+          <span class="suffix">porsi</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-bahan">
+    <h2 class="eyebrow">Bahan baku</h2>
+    <p class="sec-hint">Isi harga seperti di nota belanjaan — otomatis dihitung per takaran yang dipakai. Minyak dipakai berkali-kali? Klik “↻ dipakai ulang” pada bahan itu.</p>
+    <div id="bahan-list"></div>
+    <button class="btn btn-dashed add" id="add-bahan" type="button">+ Tambah bahan</button>
+  </section>
+
+  <section class="sec-biaya">
+    <h2 class="eyebrow">Biaya lain</h2>
+    <p class="sec-hint">Gas &amp; air: pilih “beli ÷ pakai”. Alat listrik (kompor induction, air fryer): pilih “listrik”. Kemasan &amp; upah: per porsi.</p>
+    <div id="biaya-list"></div>
+    <button class="btn btn-dashed add" id="add-biaya" type="button">+ Tambah biaya</button>
+  </section>
+
+  <aside class="stack">
+    <div class="receipt" id="receipt"></div>
+    <div class="pricewrap">
+      <div class="pricetag">
+        <span class="hole" aria-hidden="true"></span>
+        <div>
+          <p class="pt-eyebrow">Harga jual disarankan</p>
+          <p class="pt-price" id="jual-big">—</p>
+          <p class="pt-meta" id="jual-meta">Isi bahan dulu untuk saran harga.</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="ctl-row">
+          <label for="fc-range">Target food cost</label>
+          <output class="mono" id="fc-out">35%</output>
+        </div>
+        <input type="range" id="fc-range" min="15" max="60" step="1" value="35">
+        <div class="chips" role="group" aria-label="Preset food cost">
+          <button class="chip" type="button" data-fcpreset="30">30%</button>
+          <button class="chip" type="button" data-fcpreset="35">35%</button>
+          <button class="chip" type="button" data-fcpreset="40">40%</button>
+        </div>
+        <p class="ctl-hint">Food cost: bagian harga jual yang balik jadi biaya produksi. Jualan masakan biasanya main di 30–40%.</p>
+        <div class="ctl-row mt">
+          <span class="ctl-label">Bulatkan harga</span>
+        </div>
+        <div class="chips" role="group" aria-label="Pembulatan harga">
+          <button class="chip" type="button" data-bulat="0">asli</button>
+          <button class="chip" type="button" data-bulat="100">Rp 100</button>
+          <button class="chip" type="button" data-bulat="500">Rp 500</button>
+          <button class="chip" type="button" data-bulat="1000">Rp 1.000</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="sec-simpan">
+    <h2 class="eyebrow">Resep tersimpan</h2>
+    <p class="sec-hint">Tersimpan di browser ini — nggak dikirim ke mana-mana.</p>
+    <button class="btn btn-hijau" id="btn-simpan" type="button">Simpan resep ini</button>
+    <div id="saved-list"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Dibuat buat yang jualan masakan — warung, katering, frozen food. Semua hitungan terjadi di browser kamu.</p>
+  </footer>
+</main>
+
+<button class="stickybar" id="stickybar" type="button" aria-label="Lompat ke nota HPP">
+  <span>HPP <b id="sb-hpp">—</b></span>
+  <span>Jual <b id="sb-jual">—</b><span class="chev">▲</span></span>
+</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<datalist id="satuan-list"></datalist>
+<noscript><p style="padding:16px;text-align:center">Kalkulator ini butuh JavaScript aktif untuk menghitung.</p></noscript>
+
+<script>
+(function(){
+'use strict';
+var $ = function(s, el){ return (el || document).querySelector(s); };
+var $$ = function(s, el){ return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+var LS_DRAFT = 'hpp_draft_v1';
+var LS_RESEP = 'hpp_resep_v1';
+var SATUAN = ['gram','ml','liter','kg','butir','buah','sisir','sdm','sdt','sachet','lembar','batang','potong','cm'];
+var HARI = new Date().toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'short', year:'numeric' });
+
+function uid(){ return 'x' + Math.random().toString(36).slice(2, 9); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(m){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+  });
+}
+function angka(s){
+  if (typeof s === 'number') return s;
+  var d = String(s || '').replace(/[^\d]/g, '');
+  return d ? parseInt(d, 10) : 0;
+}
+function desimal(s){
+  if (typeof s === 'number') return s;
+  var d = String(s || '').replace(/\./g, '').replace(/,/g, '.').replace(/[^\d.]/g, '');
+  var f = parseFloat(d);
+  return isNaN(f) ? 0 : f;
+}
+function rp(n){ return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+function fmtRp(n){ return Math.round(n).toLocaleString('id-ID'); }
+function fmtQty(n){ return (Math.round(n * 100) / 100).toLocaleString('id-ID', { maximumFractionDigits:2 }); }
+
+function resepKosong(){
+  return { nama:'', porsi:'', bahan:[], biaya:[], fc:35, bulat:500 };
+}
+var S = resepKosong();
+var hppTerakhir = -1;
+
+function contohResep(key){
+  if (key === 'pisangijo'){
+    return {
+      nama:'Es Pisang Ijo', porsi:'20', fc:40, bulat:500,
+      bahan:[
+        { id:uid(), nama:'Pisang kepok (1 sisir)', harga:'60000', isi:'30', satuan:'pisang', pakai:'20' },
+        { id:uid(), nama:'Tepung beras', harga:'15000', isi:'1000', satuan:'gram', pakai:'250' },
+        { id:uid(), nama:'Tepung sagu/kanji', harga:'18000', isi:'1000', satuan:'gram', pakai:'100' },
+        { id:uid(), nama:'Santan kental', harga:'13000', isi:'1', satuan:'sachet', pakai:'1' },
+        { id:uid(), nama:'Gula pasir', harga:'17000', isi:'1000', satuan:'gram', pakai:'300' },
+        { id:uid(), nama:'Susu kental manis', harga:'18000', isi:'510', satuan:'gram', pakai:'255' },
+        { id:uid(), nama:'Sirup cocopandan', harga:'25000', isi:'600', satuan:'ml', pakai:'150' },
+        { id:uid(), nama:'Tepung maizena', harga:'13000', isi:'1000', satuan:'gram', pakai:'80' },
+        { id:uid(), nama:'Es batu', harga:'5000', isi:'1', satuan:'bongkong', pakai:'1' },
+        { id:uid(), nama:'Pandan, garam & pewarna', harga:'4000', isi:'1', satuan:'masak', pakai:'1' }
+      ],
+      biaya:[
+        { id:uid(), nama:'Gas 3kg', nominal:'21000', mode:'beli', habis:'12' },
+        { id:uid(), nama:'Cup + sendok + sedotan', nominal:'1500', mode:'porsi' }
+      ]
+    };
+  }
+  return {
+    nama:'Risoles Mayo', porsi:'20', fc:35, bulat:500,
+    bahan:[
+      { id:uid(), nama:'Tepung terigu', harga:'12000', isi:'1000', satuan:'gram', pakai:'250' },
+      { id:uid(), nama:'Margarin', harga:'18000', isi:'500', satuan:'gram', pakai:'50' },
+      { id:uid(), nama:'Telur ayam', harga:'30000', isi:'1000', satuan:'gram', pakai:'300' },
+      { id:uid(), nama:'Ayam fillet', harga:'45000', isi:'1000', satuan:'gram', pakai:'500' },
+      { id:uid(), nama:'Mayones', harga:'35000', isi:'500', satuan:'gram', pakai:'200' },
+      { id:uid(), nama:'Smoke beef', harga:'60000', isi:'1000', satuan:'gram', pakai:'150' },
+      { id:uid(), nama:'Tepung panir', harga:'15000', isi:'500', satuan:'gram', pakai:'200' },
+      { id:uid(), nama:'Minyak goreng', harga:'38000', isi:'2000', satuan:'ml', pakai:'2000', ulang:'2' }
+    ],
+    biaya:[
+      { id:uid(), nama:'Gas 3kg', nominal:'21000', mode:'beli', habis:'12' },
+      { id:uid(), nama:'Kemasan + sticker', nominal:'1000', mode:'porsi' }
+    ]
+  };
+}
+
+/* ---------- hitung ---------- */
+function hitung(){
+  var porsi = Math.max(1, angka(S.porsi));
+  var bahan = S.bahan.map(function(b){
+    var harga = angka(b.harga), isi = desimal(b.isi), pakai = desimal(b.pakai);
+    var ulang = Math.max(1, desimal(b.ulang));
+    var ok = harga > 0 && isi > 0 && pakai > 0;
+    var biaya = ok ? harga * pakai / isi / ulang : 0;
+    return { id:b.id, nama:b.nama, satuan:b.satuan, harga:harga, pakai:pakai, ulang:ulang, biaya:biaya, ok:ok };
+  });
+  var subBahan = bahan.reduce(function(a, b){ return a + b.biaya; }, 0);
+  var biaya = S.biaya.map(function(x){
+    var nominal = angka(x.nominal);
+    var habis = angka(x.habis);
+    var daya = angka(x.daya), lama = desimal(x.lama), tarif = angka(x.tarif);
+    var eff = nominal;
+    if (x.mode === 'beli') eff = habis > 0 ? nominal / habis : 0;
+    if (x.mode === 'listrik') eff = (daya > 0 && lama > 0 && tarif > 0) ? daya * lama / 1000 * tarif : 0;
+    return { id:x.id, nama:x.nama, mode:x.mode, nominal:nominal, habis:habis, daya:daya, lama:lama, tarif:tarif, eff:eff };
+  });
+  var bMasak = biaya.filter(function(x){ return x.mode !== 'porsi'; })
+                    .reduce(function(a, x){ return a + x.eff; }, 0);
+  var bPorsi = biaya.filter(function(x){ return x.mode === 'porsi'; })
+                    .reduce(function(a, x){ return a + x.nominal; }, 0);
+  var perMasak = subBahan + bMasak;
+  var hpp = perMasak / porsi + bPorsi;
+  var fc = Math.min(75, Math.max(15, angka(S.fc) || 35));
+  var jualRaw = hpp / (fc / 100);
+  var bulat = angka(S.bulat);
+  var jual = hpp > 0 ? (bulat > 0 ? Math.ceil(jualRaw / bulat) * bulat : Math.round(jualRaw)) : 0;
+  return { porsi:porsi, bahan:bahan, biaya:biaya, subBahan:subBahan, bMasak:bMasak, bPorsi:bPorsi,
+           perMasak:perMasak, hpp:hpp, fc:fc, jual:jual, laba:jual - hpp, bulat:bulat };
+}
+
+/* ---------- template kartu ---------- */
+function kartuBahan(b){
+  return '<article class="kartu" data-id="' + b.id + '">'
+    + '<div class="krow">'
+    +   '<input class="f" data-f="nama" type="text" placeholder="mis. Tepung terigu" aria-label="Nama bahan" value="' + esc(b.nama) + '">'
+    +   '<button class="del" data-del="bahan" type="button" aria-label="Hapus bahan">×</button>'
+    + '</div>'
+    + '<div class="krow tiga">'
+    +   '<div><label class="fl">Beli</label><div class="with-prefix">'
+    +     '<input class="f mono" data-f="harga" type="text" inputmode="numeric" placeholder="12000" aria-label="Harga beli" value="' + esc(b.harga) + '">'
+    +     '<span class="prefix">Rp</span></div></div>'
+    +   '<div><label class="fl">Isi</label>'
+    +     '<input class="f mono" data-f="isi" type="text" inputmode="decimal" placeholder="1000" aria-label="Isi per beli" value="' + esc(b.isi) + '"></div>'
+    +   '<div><label class="fl">Satuan</label>'
+    +     '<input class="f mono" data-f="satuan" type="text" list="satuan-list" placeholder="gram" aria-label="Satuan" value="' + esc(b.satuan) + '"></div>'
+    + '</div>'
+    + '<div class="krow pakai">'
+    +   '<div><label class="fl">Dipakai</label><div class="with-suffix">'
+    +     '<input class="f mono" data-f="pakai" type="text" inputmode="decimal" placeholder="250" aria-label="Jumlah dipakai" value="' + esc(b.pakai) + '">'
+    +     '<span class="suffix" data-suf="' + b.id + '">' + (esc(b.satuan) || 'satuan') + '</span></div></div>'
+    +   '<div class="ulang-slot"' + (desimal(b.ulang) > 1 ? '' : ' hidden') + '><label class="fl">Untuk</label><div class="with-suffix">'
+    +     '<input class="f mono" data-f="ulang" type="text" inputmode="numeric" placeholder="3" aria-label="Dipakai untuk berapa masak" value="' + esc(b.ulang || '') + '">'
+    +     '<span class="suffix">masak</span></div></div>'
+    +   '<p class="cost" data-cost="' + b.id + '">= Rp —</p>'
+    + '</div>'
+    + '<button class="ulangtgl" data-utgl="' + b.id + '" type="button">' + (desimal(b.ulang) > 1 ? '× sekali masak aja' : '↻ dipakai ulang?') + '</button>'
+    + '</article>';
+}
+function kartuBiaya(x){
+  var m = x.mode || 'masak';
+  return '<article class="kartu" data-id="' + x.id + '">'
+    + '<div class="krow">'
+    +   '<input class="f" data-f="nama" type="text" placeholder="mis. Gas 3kg, listrik, kemasan" aria-label="Nama biaya" value="' + esc(x.nama) + '">'
+    +   '<button class="del" data-del="biaya" type="button" aria-label="Hapus biaya">×</button>'
+    + '</div>'
+    + '<div class="krow biaya2">'
+    +   '<div class="biaya-nominal"' + (m === 'listrik' ? ' hidden' : '') + '><label class="fl">' + (m === 'beli' ? 'Harga beli' : 'Nominal') + '</label><div class="with-prefix">'
+    +     '<input class="f mono" data-f="nominal" type="text" inputmode="numeric" placeholder="10000" aria-label="Nominal biaya" value="' + esc(x.nominal) + '">'
+    +     '<span class="prefix">Rp</span></div></div>'
+    +   '<div class="biaya-habis"' + (m === 'beli' ? '' : ' hidden') + '><label class="fl">Habis untuk</label><div class="with-suffix">'
+    +     '<input class="f mono" data-f="habis" type="text" inputmode="numeric" placeholder="12" aria-label="Habis untuk berapa masak" value="' + esc(x.habis || '') + '">'
+    +     '<span class="suffix">masak</span></div></div>'
+    +   '<div class="listrik-slot"' + (m === 'listrik' ? '' : ' hidden') + '>'
+    +     '<div><label class="fl">Daya alat</label><div class="with-suffix">'
+    +       '<input class="f mono" data-f="daya" type="text" inputmode="numeric" placeholder="2000" aria-label="Daya alat dalam Watt" value="' + esc(x.daya || '') + '">'
+    +       '<span class="suffix">W</span></div></div>'
+    +     '<div><label class="fl">Lama masak</label><div class="with-suffix">'
+    +       '<input class="f mono" data-f="lama" type="text" inputmode="decimal" placeholder="1,5" aria-label="Lama masak dalam jam" value="' + esc(x.lama || '') + '">'
+    +       '<span class="suffix">jam</span></div></div>'
+    +     '<div><label class="fl">Tarif listrik</label><div class="with-suffix">'
+    +       '<input class="f mono" data-f="tarif" type="text" inputmode="numeric" placeholder="1445" aria-label="Tarif listrik per kWh" value="' + esc(x.tarif || '') + '">'
+    +       '<span class="suffix">/kWh</span></div></div>'
+    +   '</div>'
+    +   '<div class="seg" role="group" aria-label="Dasar perhitungan biaya">'
+    +     '<button class="chip" type="button" data-mode="masak" aria-pressed="' + (m === 'masak') + '">per masak</button>'
+    +     '<button class="chip" type="button" data-mode="porsi" aria-pressed="' + (m === 'porsi') + '">per porsi</button>'
+    +     '<button class="chip" type="button" data-mode="beli" aria-pressed="' + (m === 'beli') + '">beli ÷ pakai</button>'
+    +     '<button class="chip" type="button" data-mode="listrik" aria-pressed="' + (m === 'listrik') + '">listrik</button>'
+    +   '</div>'
+    + '</div>'
+    + '</article>';
+}
+
+/* ---------- render ---------- */
+function footNote(){
+  return '<p class="r-foot">* semua hitungan terjadi di browser kamu —<br>data nggak dikirim ke mana-mana</p>';
+}
+
+function receiptHTML(c){
+  var nama = S.nama.trim();
+  var kosongSemua = !S.bahan.length && !S.biaya.length;
+  var pop = c.hpp > 0 && hppTerakhir >= 0 && Math.abs(c.hpp - hppTerakhir) > 0.4;
+  var h = '';
+  h += '<div class="r-head">'
+    +   '<p class="r-brand">NOTA KALKULASI HPP</p>'
+    +   '<div class="rule2"></div>'
+    +   '<p class="r-nama">' + (esc(nama) || '<span class="redup">tanpa nama resep</span>') + '</p>'
+    +   '<p class="r-meta">' + HARI + ' &middot; ' + c.porsi + ' porsi / masak</p>'
+    + '</div>';
+
+  if (kosongSemua){
+    h += '<div class="r-empty">'
+      +   '<p>BELUM ADA BAHAN</p>'
+      +   '<p>Catatan belanjaan kamu di atas —<br>nota ini keisi sendiri.</p>'
+      +   '<p class="r-coba">Coba contoh:</p>'
+      +   '<div class="r-coba-row">'
+      +   '<button class="linkbtn" data-contoh="risoles" type="button">Risoles Mayo</button>'
+      +   '<span class="r-coba-sep" aria-hidden="true">&middot;</span>'
+      +   '<button class="linkbtn" data-contoh="pisangijo" type="button">Es Pisang Ijo</button>'
+      +   '</div>'
+      + '</div>';
+    h += footNote();
+    return h;
+  }
+
+  h += '<p class="r-sec">BAHAN</p>';
+  if (!S.bahan.length){
+    h += '<p class="r-emptyline">— belum ada bahan —</p>';
+  }
+  for (var i = 0; i < c.bahan.length; i++){
+    var b = c.bahan[i];
+    var nm = esc(b.nama) || '<span class="redup">bahan baru</span>';
+    h += '<div class="l"><span class="nm">' + nm + '</span><span class="dots"></span><span class="pr">' + (b.ok ? fmtRp(b.biaya) : '&middot;') + '</span></div>';
+    var sub;
+    if (!b.ok){
+      if (b.harga <= 0) sub = 'isi harga belinya';
+      else if (b.pakai <= 0 && desimal(S.bahan[i].isi) > 0) sub = 'isi takarannya (dipakai)';
+      else sub = 'lengkapi isi & takaran';
+    } else {
+      sub = fmtQty(b.pakai) + (b.satuan ? ' ' + esc(b.satuan) : '');
+      if (b.ulang > 1) sub += ' untuk ' + fmtQty(b.ulang) + ' masak';
+      if (c.subBahan > 0) sub += ' &middot; ' + Math.round(b.biaya / c.subBahan * 100) + '%';
+    }
+    h += '<p class="sub">' + sub + '</p>';
+  }
+  if (S.bahan.length){
+    h += '<div class="l strong"><span class="nm">Subtotal bahan</span><span class="dots"></span><span class="pr">' + fmtRp(c.subBahan) + '</span></div>';
+  }
+
+  if (S.biaya.length){
+    h += '<div class="r-div"></div>';
+    h += '<p class="r-sec">BIAYA LAIN</p>';
+    for (var j = 0; j < c.biaya.length; j++){
+      var x = c.biaya[j];
+      var xnm = esc(x.nama) || '<span class="redup">biaya baru</span>';
+      var okB = x.mode === 'beli' ? x.habis > 0
+              : x.mode === 'listrik' ? (x.daya > 0 && x.lama > 0 && x.tarif > 0)
+              : true;
+      var tampil = x.mode === 'porsi' ? x.nominal : x.eff;
+      h += '<div class="l"><span class="nm">' + xnm + '</span><span class="dots"></span><span class="pr">' + (okB ? fmtRp(tampil) : '&middot;') + '</span></div>';
+      var xsub;
+      if (x.mode === 'porsi') xsub = 'per porsi';
+      else if (x.mode === 'beli') xsub = okB ? rp(x.nominal) + ' habis ' + x.habis + ' masak' : 'isi &ldquo;habis untuk&rdquo; berapa masak';
+      else if (x.mode === 'listrik') xsub = okB ? fmtRp(x.daya) + ' W &times; ' + fmtQty(x.lama) + ' jam &middot; Rp ' + fmtRp(x.tarif) + '/kWh' : 'isi daya (W), lama masak & tarif';
+      else xsub = 'per sekali masak';
+      h += '<p class="sub">' + xsub + '</p>';
+    }
+    h += '<div class="l strong"><span class="nm">Subtotal biaya</span><span class="dots"></span><span class="pr">' + fmtRp(c.bMasak + c.bPorsi) + '</span></div>';
+  }
+
+  h += '<div class="rule2"></div>';
+  if (c.hpp > 0){
+    h += '<p class="r-note">per masak ' + rp(c.perMasak) + ' &divide; ' + c.porsi + ' porsi'
+      + (c.bPorsi > 0 ? ', plus ' + rp(c.bPorsi) + ' /porsi' : '') + '</p>';
+  }
+  h += '<div class="total">'
+    +   '<div class="totrow"><span class="tot-lbl">HPP / PORSI</span><span class="dots"></span>'
+    +   '<span class="hl">' + (c.hpp > 0 ? rp(c.hpp) : 'Rp —') + '</span></div>'
+    +   '<div class="stamp' + (pop ? ' pop' : '') + '" aria-hidden="true"><span class="st1">HPP</span><span class="st2">terhitung</span></div>'
+    + '</div>';
+  h += footNote();
+  return h;
+}
+
+function renderOutputs(){
+  var c = hitung();
+  $('#receipt').innerHTML = receiptHTML(c);
+
+  $('#jual-big').textContent = c.hpp > 0 ? rp(c.jual) : '—';
+  $('#jual-meta').textContent = c.hpp > 0
+    ? 'laba ' + rp(c.laba) + ' /porsi · food cost ' + Math.round(c.hpp / c.jual * 100) + '%'
+    : 'Isi bahan dulu untuk saran harga.';
+
+  $('#fc-out').textContent = c.fc + '%';
+  $$('[data-fcpreset]').forEach(function(el){
+    el.setAttribute('aria-pressed', angka(el.dataset.fcpreset) === c.fc ? 'true' : 'false');
+  });
+  $$('[data-bulat]').forEach(function(el){
+    el.setAttribute('aria-pressed', angka(el.dataset.bulat) === S.bulat ? 'true' : 'false');
+  });
+
+  for (var i = 0; i < c.bahan.length; i++){
+    var b = c.bahan[i];
+    var el = document.querySelector('[data-cost="' + b.id + '"]');
+    if (el) el.textContent = b.ok ? '= ' + rp(b.biaya) : '= Rp —';
+  }
+
+  $('#sb-hpp').textContent = rp(c.hpp);
+  $('#sb-jual').textContent = c.hpp > 0 ? rp(c.jual) : '—';
+  $('#stickybar').classList.toggle('on', c.hpp > 0);
+
+  hppTerakhir = c.hpp;
+  simpanDraft();
+}
+
+function renderForm(){
+  $('#f-nama').value = S.nama;
+  $('#f-porsi').value = S.porsi;
+  $('#fc-range').value = S.fc;
+  $('#fc-out').textContent = S.fc + '%';
+  $('#bahan-list').innerHTML = S.bahan.length
+    ? S.bahan.map(kartuBahan).join('')
+    : '<p class="kosong-hint">Belum ada bahan — klik “+ Tambah bahan” untuk mulai mencatat.</p>';
+  $('#biaya-list').innerHTML = S.biaya.length
+    ? S.biaya.map(kartuBiaya).join('')
+    : '<p class="kosong-hint">Belum ada biaya lain — gas, kemasan, upah bantu? Tambah di sini.</p>';
+  renderOutputs();
+}
+
+/* ---------- simpan / muat ---------- */
+function bacaSimpanan(){
+  try { return JSON.parse(localStorage.getItem(LS_RESEP)) || []; }
+  catch (e){ return []; }
+}
+function tulisSimpanan(list){
+  try { localStorage.setItem(LS_RESEP, JSON.stringify(list)); } catch (e){}
+}
+function simpanDraft(){
+  try { localStorage.setItem(LS_DRAFT, JSON.stringify(S)); } catch (e){}
+}
+function muatDraft(){
+  try {
+    var d = JSON.parse(localStorage.getItem(LS_DRAFT));
+    if (d && typeof d === 'object' && Array.isArray(d.bahan) && Array.isArray(d.biaya)){
+      S = Object.assign(resepKosong(), d);
+    }
+  } catch (e){}
+}
+
+function renderSaved(){
+  var list = bacaSimpanan();
+  $('#saved-list').innerHTML = list.length
+    ? list.map(function(r){
+        return '<div class="simpan-item">'
+          + '<div class="si-info"><p class="si-nama">' + esc(r.nama) + '</p>'
+          + '<p class="si-meta">HPP ' + (r.hpp > 0 ? rp(r.hpp) : '—') + ' /porsi · '
+          + new Date(r.ts).toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' })
+          + '</p></div>'
+          + '<div class="si-act">'
+          + '<button class="tbtn buka" type="button" data-buka="' + r.id + '">Buka</button>'
+          + '<button class="tbtn hapus" type="button" data-hapus="' + r.id + '">Hapus</button>'
+          + '</div></div>';
+      }).join('')
+    : '<p class="kosong-hint">Belum ada resep tersimpan di browser ini.</p>';
+}
+
+function simpanResep(){
+  if (!S.bahan.length && !S.biaya.length){
+    toast('Isi dulu bahan atau biayanya, ya.');
+    return;
+  }
+  var c = hitung();
+  var nama = S.nama.trim() || ('Resep ' + new Date().toLocaleDateString('id-ID', { day:'numeric', month:'long' }));
+  var data = { nama:S.nama.trim(), porsi:S.porsi, bahan:S.bahan, biaya:S.biaya, fc:S.fc, bulat:S.bulat };
+  var list = bacaSimpanan();
+  list.push({ id:uid(), nama:nama, ts:Date.now(), hpp:c.hpp, data:data });
+  tulisSimpanan(list);
+  renderSaved();
+  toast('Resep “' + nama + '” tersimpan ✓');
+}
+function bukaResep(id){
+  var r = bacaSimpanan().find(function(x){ return x.id === id; });
+  if (!r || !r.data) return;
+  S = Object.assign(resepKosong(), r.data);
+  renderForm();
+  toast('Resep “' + r.nama + '” dimuat ✓');
+  lompatNota();
+}
+function hapusResep(btn){
+  var id = btn.dataset.hapus;
+  if (btn.dataset.arm === '1'){
+    tulisSimpanan(bacaSimpanan().filter(function(x){ return x.id !== id; }));
+    renderSaved();
+    toast('Resep dihapus.');
+  } else {
+    btn.dataset.arm = '1';
+    btn.textContent = 'Yakin?';
+    btn.classList.add('armed');
+    setTimeout(function(){
+      if (!btn.isConnected) return;
+      delete btn.dataset.arm;
+      btn.textContent = 'Hapus';
+      btn.classList.remove('armed');
+    }, 2000);
+  }
+}
+
+/* ---------- toast & scroll ---------- */
+var toastTimer = null;
+function toast(msg){
+  var t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+}
+function lompatNota(){
+  var smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('#receipt').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block:'start' });
+}
+
+/* ---------- wiring ---------- */
+function pasang(){
+  var bahanList = $('#bahan-list');
+  var biayaList = $('#biaya-list');
+
+  $('#f-nama').addEventListener('input', function(e){ S.nama = e.target.value; renderOutputs(); });
+  $('#f-porsi').addEventListener('input', function(e){ S.porsi = e.target.value; renderOutputs(); });
+  $('#fc-range').addEventListener('input', function(e){ S.fc = angka(e.target.value); renderOutputs(); });
+
+  function listInput(e){
+    var f = e.target.dataset.f;
+    if (!f) return;
+    var kartu = e.target.closest('[data-id]');
+    if (!kartu) return;
+    var arr = e.currentTarget === bahanList ? S.bahan : S.biaya;
+    var item = arr.find(function(x){ return x.id === kartu.dataset.id; });
+    if (!item) return;
+    item[f] = e.target.value;
+    if (f === 'satuan'){
+      var sp = document.querySelector('[data-suf="' + kartu.dataset.id + '"]');
+      if (sp) sp.textContent = e.target.value || 'satuan';
+    }
+    renderOutputs();
+  }
+  bahanList.addEventListener('input', listInput);
+  biayaList.addEventListener('input', listInput);
+
+  function listClick(e){
+    var del = e.target.closest('[data-del]');
+    if (del){
+      var arr = del.dataset.del === 'bahan' ? S.bahan : S.biaya;
+      var kartu = del.closest('[data-id]');
+      var i = arr.findIndex(function(x){ return x.id === (kartu && kartu.dataset.id); });
+      if (i > -1) arr.splice(i, 1);
+      renderForm();
+      return;
+    }
+    var utgl = e.target.closest('[data-utgl]');
+    if (utgl){
+      var kartuU = utgl.closest('[data-id]');
+      var itemU = S.bahan.find(function(x){ return x.id === (kartuU && kartuU.dataset.id); });
+      if (!itemU) return;
+      var aktif = desimal(itemU.ulang) > 1;
+      if (aktif){
+        itemU.ulang = '';
+        utgl.textContent = '↻ dipakai ulang?';
+      } else {
+        itemU.ulang = '2';
+        utgl.textContent = '× sekali masak aja';
+      }
+      var slotU = kartuU.querySelector('.ulang-slot');
+      if (slotU){
+        slotU.hidden = aktif;
+        if (!aktif){
+          var inpU = slotU.querySelector('input');
+          if (inpU) inpU.value = '2';
+        }
+      }
+      renderOutputs();
+      return;
+    }
+    var modeBtn = e.target.closest('[data-mode]');
+    if (modeBtn){
+      var kartu2 = modeBtn.closest('[data-id]');
+      var item = S.biaya.find(function(x){ return x.id === (kartu2 && kartu2.dataset.id); });
+      if (!item) return;
+      item.mode = modeBtn.dataset.mode;
+      if (item.mode === 'listrik' && !item.tarif) item.tarif = '1445';
+      $$('.chip', modeBtn.parentElement).forEach(function(c){
+        c.setAttribute('aria-pressed', c === modeBtn ? 'true' : 'false');
+      });
+      var nomSlot = kartu2.querySelector('.biaya-nominal');
+      var habisSlot = kartu2.querySelector('.biaya-habis');
+      var lSlot = kartu2.querySelector('.listrik-slot');
+      if (nomSlot){
+        nomSlot.hidden = item.mode === 'listrik';
+        var lab = nomSlot.querySelector('.fl');
+        if (lab) lab.textContent = item.mode === 'beli' ? 'Harga beli' : 'Nominal';
+      }
+      if (habisSlot) habisSlot.hidden = item.mode !== 'beli';
+      if (lSlot){
+        lSlot.hidden = item.mode !== 'listrik';
+        if (item.mode === 'listrik'){
+          var tInp = lSlot.querySelector('[data-f="tarif"]');
+          if (tInp && !tInp.value) tInp.value = item.tarif;
+        }
+      }
+      renderOutputs();
+    }
+  }
+  bahanList.addEventListener('click', listClick);
+  biayaList.addEventListener('click', listClick);
+
+  $('#add-bahan').addEventListener('click', function(){
+    S.bahan.push({ id:uid(), nama:'', harga:'', isi:'', satuan:'gram', pakai:'', ulang:'' });
+    renderForm();
+    var cards = $$('#bahan-list .kartu');
+    if (cards.length) $('input[data-f="nama"]', cards[cards.length - 1]).focus();
+  });
+  $('#add-biaya').addEventListener('click', function(){
+    S.biaya.push({ id:uid(), nama:'', nominal:'', mode:'masak' });
+    renderForm();
+    var cards = $$('#biaya-list .kartu');
+    if (cards.length) $('input[data-f="nama"]', cards[cards.length - 1]).focus();
+  });
+
+  $$('[data-fcpreset]').forEach(function(el){
+    el.addEventListener('click', function(){
+      S.fc = angka(el.dataset.fcpreset);
+      $('#fc-range').value = S.fc;
+      renderOutputs();
+    });
+  });
+  $$('[data-bulat]').forEach(function(el){
+    el.addEventListener('click', function(){
+      S.bulat = angka(el.dataset.bulat);
+      renderOutputs();
+    });
+  });
+
+  $('#receipt').addEventListener('click', function(e){
+    var btnContoh = e.target.closest('[data-contoh]');
+    if (btnContoh){
+      S = contohResep(btnContoh.dataset.contoh);
+      renderForm();
+      toast('Contoh “' + S.nama + '” dimuat ✓ — coba ubah angkanya');
+    }
+  });
+
+  $('#btn-simpan').addEventListener('click', simpanResep);
+
+  $('#saved-list').addEventListener('click', function(e){
+    var buka = e.target.closest('[data-buka]');
+    var hapus = e.target.closest('[data-hapus]');
+    if (buka){ bukaResep(buka.dataset.buka); return; }
+    if (hapus){ hapusResep(hapus); }
+  });
+
+  $('#stickybar').addEventListener('click', lompatNota);
+}
+
+/* ---------- boot ---------- */
+muatDraft();
+$('#satuan-list').innerHTML = SATUAN.map(function(s){ return '<option value="' + s + '">'; }).join('');
+renderSaved();
+pasang();
+renderForm();
+})();
+</script>
+</body>
+</html>
